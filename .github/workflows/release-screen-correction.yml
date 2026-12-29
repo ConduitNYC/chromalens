@@ -1,0 +1,83 @@
+name: Release ChromaLens Screen Correction
+
+on:
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: "Release tag (e.g. screen-correction-v0.1.0-prototype)"
+        required: true
+        default: "screen-correction-v0.1.0-prototype"
+      prerelease:
+        description: "Mark release as prerelease"
+        type: boolean
+        default: true
+  push:
+    tags:
+      - "screen-correction-v*"
+
+permissions:
+  contents: write
+
+jobs:
+  build-and-release:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: screen-correction
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Go 1.24
+        uses: actions/setup-go@v5
+        with:
+          go-version: "1.24"
+
+      - name: Vet (Linux, Windows amd64, Windows arm64)
+        run: |
+          go vet ./...
+          GOOS=windows GOARCH=amd64 go vet ./...
+          GOOS=windows GOARCH=arm64 go vet ./...
+
+      - name: Run unit & integration tests (race detector)
+        run: go test -v -race -count=1 ./...
+
+      - name: Build deterministic binaries & checksums
+        run: make all
+
+      - name: Run automated Accessibility QA & rollback checks
+        run: make qa
+
+      - name: Publish GitHub Release with Windows & Linux binaries
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          if [ "${{ github.event_name }}" = "push" ]; then
+            TAG="${GITHUB_REF_NAME}"
+            PRERELEASE_FLAG="--prerelease"
+          else
+            TAG="${{ inputs.tag }}"
+            if [ "${{ inputs.prerelease }}" = "true" ]; then
+              PRERELEASE_FLAG="--prerelease"
+            else
+              PRERELEASE_FLAG=""
+            fi
+          fi
+
+          if gh release view "$TAG" >/dev/null 2>&1; then
+            gh release upload "$TAG" --clobber \
+              dist/chromalens-screen-windows-amd64.exe \
+              dist/chromalens-screen-windows-arm64.exe \
+              dist/chromalens-screen-linux-amd64 \
+              dist/SHA256SUMS.txt
+          else
+            gh release create "$TAG" \
+              --target "${GITHUB_SHA}" \
+              $PRERELEASE_FLAG \
+              --title "ChromaLens Screen Correction (${TAG})" \
+              --notes-file docs/RELEASE_NOTES.md \
+              dist/chromalens-screen-windows-amd64.exe \
+              dist/chromalens-screen-windows-arm64.exe \
+              dist/chromalens-screen-linux-amd64 \
+              dist/SHA256SUMS.txt
+          fi

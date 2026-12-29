@@ -1,0 +1,262 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="dark">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="chromalens-token" content="__CHROMALENS_CSRF_TOKEN__">
+  <title>ChromaLens — Device Screen Color Correction</title>
+  <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 28 28'%3E%3Crect x='2' y='2' width='24' height='24' rx='6' fill='%230f1218' stroke='%2352a9ff' stroke-width='2.5'/%3E%3Ccircle cx='11' cy='14' r='4.5' fill='none' stroke='%23f3f6fc' stroke-width='2'/%3E%3Cpolygon points='17,9 22,19 12,19' fill='none' stroke='%23ffd166' stroke-width='2'/%3E%3C/svg%3E">
+  <link rel="stylesheet" href="/styles.css">
+</head>
+<body>
+  <a class="skip-link" href="#main-controls">Skip to controls</a>
+
+  <header class="topbar" role="banner">
+    <div class="brand">
+      <svg class="brand-icon" width="28" height="28" viewBox="0 0 28 28" aria-hidden="true">
+        <rect x="2" y="2" width="24" height="24" rx="6" fill="none" stroke="currentColor" stroke-width="2.2"/>
+        <circle cx="11" cy="14" r="5" fill="none" stroke="currentColor" stroke-width="2"/>
+        <polygon points="17,9 22,19 12,19" fill="none" stroke="currentColor" stroke-width="2"/>
+      </svg>
+      <div>
+        <h1>ChromaLens Screen Correction</h1>
+        <p class="subtitle">Reusing ChromaLens CVD color-remapping logic for desktop displays</p>
+      </div>
+    </div>
+
+    <div class="topbar-meta">
+      <span id="scope-badge" class="badge badge-scope" role="status" aria-live="polite">
+        <span class="badge-glyph" aria-hidden="true">■</span>
+        <span id="scope-badge-text">Detecting backend…</span>
+      </span>
+      <button id="theme-toggle" type="button" class="btn btn-secondary" aria-label="Switch light or dark theme">
+        <span aria-hidden="true">◐</span>
+        <span id="theme-toggle-text">Light Theme</span>
+      </button>
+    </div>
+  </header>
+
+  <div id="warning-region" class="banner banner-warning hidden" role="alert" aria-live="assertive">
+    <strong class="banner-prefix"><span aria-hidden="true">⚠</span> NOTICE:</strong>
+    <span id="warning-text"></span>
+  </div>
+
+  <div id="double-filter-banner" class="banner banner-info hidden" role="status" aria-live="polite">
+    <strong class="banner-prefix"><span aria-hidden="true">ℹ</span> SYSTEM-WIDE ACTIVE:</strong>
+    <span>Windows DWM is actively filtering your entire screen. Live preview swatches pause software re-filtering to prevent double-filtering.</span>
+  </div>
+
+  <main id="main-controls" class="layout">
+    <!-- Left Column: Controls -->
+    <section class="panel controls-panel" aria-labelledby="controls-heading">
+      <div class="panel-header">
+        <h2 id="controls-heading">Correction Controls</h2>
+        <span id="live-state-pill" class="state-pill state-off" role="status" aria-live="polite">
+          <span class="state-glyph" aria-hidden="true">○</span>
+          <span id="live-state-text">OFF (Identity)</span>
+        </span>
+      </div>
+
+      <!-- Primary Power Toggle + Quick Safety Actions -->
+      <div class="action-bar">
+        <button id="toggle-btn" type="button" role="switch" aria-checked="false" class="btn btn-primary btn-toggle">
+          <span class="toggle-indicator" aria-hidden="true">○</span>
+          <span id="toggle-btn-label">Turn Filter ON</span>
+        </button>
+
+        <button id="peek-btn" type="button" class="btn btn-secondary" aria-pressed="false" title="Hold Space or hold this button to temporarily view unmodified colors">
+          <span aria-hidden="true">◎</span>
+          <span>Hold to Peek <kbd>Space</kbd></span>
+        </button>
+
+        <button id="reset-btn" type="button" class="btn btn-outline" title="Reset profile, intensity, and turn filter off (R)">
+          <span aria-hidden="true">↺</span>
+          <span>Reset Defaults <kbd>R</kbd></span>
+        </button>
+      </div>
+
+      <p class="shortcut-hint">
+        Safety shortcuts: <kbd>Esc</kbd> instant OFF &amp; rollback · <kbd>Space</kbd> hold to peek unfiltered · <kbd>R</kbd> reset defaults.
+      </p>
+
+      <!-- Profile Selection (Shapes + Text + Checkmark, never color alone) -->
+      <fieldset class="control-group">
+        <legend>Color Vision Profile</legend>
+        <div class="profile-grid" role="radiogroup" aria-label="Color vision deficiency profile">
+          <button type="button" class="profile-card" role="radio" aria-checked="false" data-profile="protan">
+            <span class="profile-top">
+              <span class="shape-tag" aria-hidden="true">▲</span>
+              <span class="profile-name">Protan</span>
+              <span class="selected-mark" aria-hidden="true">✓</span>
+            </span>
+            <span class="profile-desc">L-cone (Red-weak / Protanopia). Shifts red-green confusion into luminance &amp; blue.</span>
+          </button>
+
+          <button type="button" class="profile-card" role="radio" aria-checked="true" data-profile="deutan">
+            <span class="profile-top">
+              <span class="shape-tag" aria-hidden="true">●</span>
+              <span class="profile-name">Deutan</span>
+              <span class="selected-mark" aria-hidden="true">✓</span>
+            </span>
+            <span class="profile-desc">M-cone (Green-weak / Deuteranopia). Most common; separates red, olive, brown &amp; green.</span>
+          </button>
+
+          <button type="button" class="profile-card" role="radio" aria-checked="false" data-profile="tritan">
+            <span class="profile-top">
+              <span class="shape-tag" aria-hidden="true">◆</span>
+              <span class="profile-name">Tritan</span>
+              <span class="selected-mark" aria-hidden="true">✓</span>
+            </span>
+            <span class="profile-desc">S-cone (Blue-yellow / Tritanopia). Shifts blue-green &amp; yellow-pink error into red-green.</span>
+          </button>
+        </div>
+      </fieldset>
+
+      <!-- Adjustable Intensity -->
+      <div class="control-group">
+        <div class="slider-header">
+          <label for="intensity-slider">Correction Intensity</label>
+          <output id="intensity-output" for="intensity-slider" class="numeric-readout">80%</output>
+        </div>
+        <div class="slider-row">
+          <button id="intensity-dec" type="button" class="btn btn-step" aria-label="Decrease intensity by 10 percent">−10%</button>
+          <input id="intensity-slider" type="range" min="0" max="100" step="1" value="80" aria-valuemin="0" aria-valuemax="100" aria-valuenow="80">
+          <button id="intensity-inc" type="button" class="btn btn-step" aria-label="Increase intensity by 10 percent">+10%</button>
+        </div>
+        <div class="preset-chips" role="group" aria-label="Intensity presets">
+          <button type="button" class="chip" data-intensity="25">25% Subtle</button>
+          <button type="button" class="chip" data-intensity="50">50% Medium</button>
+          <button type="button" class="chip" data-intensity="80">80% Default</button>
+          <button type="button" class="chip" data-intensity="100">100% Strong</button>
+        </div>
+      </div>
+
+      <!-- Advanced Model & Severity -->
+      <details class="advanced-box">
+        <summary>Model &amp; Severity Basis (ChromaLens Engine)</summary>
+        <div class="advanced-inner">
+          <div class="control-group">
+            <label for="model-select">Simulation Basis Model</label>
+            <select id="model-select" class="select-input">
+              <option value="machado">Machado 2009 (ChromaLens Default)</option>
+              <option value="vienot">Viénot 1999 (Classic Dichromacy)</option>
+            </select>
+          </div>
+
+          <div class="control-group">
+            <div class="slider-header">
+              <label for="severity-slider">CVD Severity Basis</label>
+              <output id="severity-output" for="severity-slider" class="numeric-readout">100%</output>
+            </div>
+            <input id="severity-slider" type="range" min="10" max="100" step="5" value="100" aria-valuemin="10" aria-valuemax="100" aria-valuenow="100">
+          </div>
+        </div>
+      </details>
+
+      <!-- Technical Matrix & Platform Info -->
+      <details class="advanced-box">
+        <summary>Active Matrix, Backend Scope &amp; Platform Limitations</summary>
+        <div class="advanced-inner">
+          <p class="meta-line"><strong>Backend:</strong> <span id="backend-name">—</span></p>
+          <p class="meta-line"><strong>Scope:</strong> <span id="backend-scope">—</span></p>
+          <div class="matrix-wrap">
+            <div>
+              <h3>ChromaLens 3×3 Matrix</h3>
+              <pre id="matrix-3x3" class="code-box" aria-label="Active 3 by 3 color matrix"></pre>
+            </div>
+            <div>
+              <h3>Windows MAGCOLOREFFECT (5×5 Transposed)</h3>
+              <pre id="matrix-5x5" class="code-box" aria-label="Windows 5 by 5 MAGCOLOREFFECT matrix"></pre>
+            </div>
+          </div>
+          <h3>Documented Limitations</h3>
+          <ul id="limitations-list" class="limitations-list"></ul>
+          <button id="rollback-btn" type="button" class="btn btn-outline">
+            <span aria-hidden="true">■</span> Verify Rollback to Identity
+          </button>
+        </div>
+      </details>
+    </section>
+
+    <!-- Right Column: Live Preview & Accessibility QA Workbench -->
+    <section class="panel preview-panel" aria-labelledby="preview-heading">
+      <div class="panel-header">
+        <div>
+          <h2 id="preview-heading">Live Preview &amp; Accessibility QA</h2>
+          <p id="preview-caption" class="panel-sub">Compare Original, Corrected, and Simulated CVD perception in real time.</p>
+        </div>
+        <div class="preview-mode-toggle" role="group" aria-label="Preview view mode">
+          <button type="button" class="chip chip-active" data-preview-mode="corrected" aria-pressed="true">Corrected View</button>
+          <button type="button" class="chip" data-preview-mode="sim-compare" aria-pressed="false">CVD Sim Before/After</button>
+          <button type="button" class="chip" data-preview-mode="original" aria-pressed="false">Original Unfiltered</button>
+        </div>
+      </div>
+
+      <div class="tabs" role="tablist" aria-label="Accessibility QA test suites">
+        <button type="button" class="tab tab-active" role="tab" id="tab-pairs" aria-selected="true" aria-controls="panel-pairs" data-tab="pairs">
+          <span aria-hidden="true">◫</span> Confusing Pairs
+        </button>
+        <button type="button" class="tab" role="tab" id="tab-charts" aria-selected="false" aria-controls="panel-charts" data-tab="charts">
+          <span aria-hidden="true">▤</span> Charts
+        </button>
+        <button type="button" class="tab" role="tab" id="tab-contrast" aria-selected="false" aria-controls="panel-contrast" data-tab="contrast">
+          <span aria-hidden="true">Aa</span> Text Contrast
+        </button>
+        <button type="button" class="tab" role="tab" id="tab-apps" aria-selected="false" aria-controls="panel-apps" data-tab="apps">
+          <span aria-hidden="true">⊞</span> Ordinary Apps
+        </button>
+      </div>
+
+      <!-- Tab 1: Confusing Color Pairs -->
+      <div id="panel-pairs" class="tab-panel" role="tabpanel" aria-labelledby="tab-pairs">
+        <p class="tab-intro">
+          Measures perceptual separation (ChromaLens Redmean distance) as perceived under the active CVD profile, before and after screen correction.
+        </p>
+        <div id="pairs-list" class="pairs-grid"></div>
+      </div>
+
+      <!-- Tab 2: Charts -->
+      <div id="panel-charts" class="tab-panel hidden" role="tabpanel" aria-labelledby="tab-charts">
+        <p class="tab-intro">
+          Multi-series bar and line charts rendered through the active ChromaLens matrix. Series also include hatch patterns, line dashes, and shape markers so data never relies on color alone.
+        </p>
+        <div class="charts-grid">
+          <figure class="card">
+            <figcaption><strong>Quarterly Service Metrics</strong> — Original vs. Active Preview</figcaption>
+            <canvas id="bar-chart-canvas" width="560" height="250" aria-label="Grouped bar chart comparing red, green, blue, and amber series under color correction"></canvas>
+          </figure>
+          <figure class="card">
+            <figcaption><strong>Latency &amp; Error Trend</strong> — Simulated CVD Perception (Before vs. After)</figcaption>
+            <canvas id="line-chart-canvas" width="560" height="250" aria-label="Multi-series line chart showing simulated colorblind view before and after ChromaLens correction"></canvas>
+          </figure>
+        </div>
+      </div>
+
+      <!-- Tab 3: Text Contrast -->
+      <div id="panel-contrast" class="tab-panel hidden" role="tabpanel" aria-labelledby="tab-contrast">
+        <p class="tab-intro">
+          Verifies WCAG 2.1 contrast ratios (AA ≥ 4.5:1, AAA ≥ 7.0:1) on light and dark interfaces. Neutral black/white/gray text remains mathematically invariant under ChromaLens matrices.
+        </p>
+        <div id="contrast-list" class="contrast-grid"></div>
+      </div>
+
+      <!-- Tab 4: Ordinary Applications -->
+      <div id="panel-apps" class="tab-panel hidden" role="tabpanel" aria-labelledby="tab-apps">
+        <p class="tab-intro">
+          Composite everyday workspace (code diff, service status dashboard, inbox tags, and calendar) rendered live pixel-by-pixel using the exact ChromaLens matrix.
+        </p>
+        <div class="card">
+          <canvas id="apps-canvas" width="640" height="360" aria-label="Everyday desktop application mockup comparing unmodified and corrected colors"></canvas>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <footer class="footer" role="contentinfo">
+    <span id="status-announcement" aria-live="polite">Ready.</span>
+    <span>ChromaLens Screen Correction Prototype · Neutral-gray invariant · Zero third-party dependencies</span>
+  </footer>
+
+  <script src="/app.js"></script>
+</body>
+</html>
